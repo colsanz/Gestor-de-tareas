@@ -1,0 +1,278 @@
+
+//GESTOR DE TAREASS
+/** @typedef {'todo' | 'inprogress' | 'done'} TaskStatus */
+/**
+ * @typedef Task
+ * @property {string} id
+ * @property {string} title
+ * @property {string} notes
+ * @property {TaskStatus} status
+ */
+
+const STORAGE_KEY = 'entregable2_coder';
+
+/** @type {Task[]} */
+let tasks = [];
+
+
+// ... Utilidades
+const $  = (sel, ctx = document) => ctx.querySelector(sel);
+const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+
+//
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  render();
+}
+
+function load() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  tasks = raw ? JSON.parse(raw) : [];
+}
+
+// ...Render
+function render() {
+  // Limpiar columnas
+  $$('.dropzone').forEach(z => z.innerHTML = '');
+
+  const term = $('#search').value.trim().toLowerCase();
+
+  const filtered = tasks.filter(t => {
+    const inTitle = t.title.toLowerCase().includes(term);
+    const inNotes = (t.notes || '').toLowerCase().includes(term);
+    return !term || inTitle || inNotes;
+  });
+
+  // Contadores
+  const counts = { todo: 0, inprogress: 0, done: 0 };
+  filtered.forEach(t => counts[t.status]++);
+  $('[data-count="todo"]').textContent = counts.todo;
+  $('[data-count="inprogress"]').textContent = counts.inprogress;
+  $('[data-count="done"]').textContent = counts.done;
+  $('#stats').textContent =
+    `${tasks.length} tarea(s) guardadas — ${counts.todo} por hacer, ${counts.inprogress} en curso, ${counts.done} terminada(s)`;
+
+  // Render de tarjetas
+  filtered.forEach(task => {
+    const card = createTaskCard(task); 
+    const zone = $(`.dropzone[data-status="${task.status}"]`);
+    zone.appendChild(card);
+  });
+}
+
+// ... Tarjeta con createElement 
+function createTaskCard(task) {
+  // <article class="task">
+  const article = document.createElement('article');
+  article.className = 'task';
+  article.dataset.id = task.id;
+
+  // <header class="task-header">
+  const header = document.createElement('header');
+  header.className = 'task-header';
+
+  const h4 = document.createElement('h4');
+  h4.className = 'task-title';
+  h4.textContent = task.title;
+
+  const actions = document.createElement('div');
+  actions.className = 'task-actions';
+
+  const btnEdit = document.createElement('button');
+  btnEdit.className = 'icon-btn';
+  btnEdit.dataset.action = 'edit';
+  btnEdit.title = 'Editar';
+  btnEdit.setAttribute('aria-label', 'Editar tarea');
+  btnEdit.textContent = '✎';
+
+  const btnDelete = document.createElement('button');
+  btnDelete.className = 'icon-btn';
+  btnDelete.dataset.action = 'delete';
+  btnDelete.title = 'Eliminar';
+  btnDelete.setAttribute('aria-label', 'Eliminar tarea');
+  btnDelete.textContent = '🗑';
+
+  actions.append(btnEdit, btnDelete);
+  header.append(h4, actions);
+
+  // <div class="task-body"><p class="task-notes"></p></div>
+  const body = document.createElement('div');
+  body.className = 'task-body';
+  const p = document.createElement('p');
+  p.className = 'task-notes';
+  p.textContent = task.notes || '—';
+  body.appendChild(p);
+
+  // <div class="task-status-inline"><select class="status-select">...</select></div>
+  const statusInline = document.createElement('div');
+  statusInline.className = 'task-status-inline';
+  const select = document.createElement('select');
+  select.className = 'status-select';
+  select.setAttribute('aria-label', 'Cambiar estado');
+
+  const optTodo = document.createElement('option');
+  optTodo.value = 'todo';
+  optTodo.textContent = 'Por hacer';
+  const optInProg = document.createElement('option');
+  optInProg.value = 'inprogress';
+  optInProg.textContent = 'En curso';
+  const optDone = document.createElement('option');
+  optDone.value = 'done';
+  optDone.textContent = 'Terminada';
+
+  select.append(optTodo, optInProg, optDone);
+  select.value = task.status;
+  statusInline.appendChild(select);
+
+  // Footer (de momento vacío) 
+  const footer = document.createElement('footer');
+
+  // Ensamblar
+  article.append(header, body, statusInline, footer);
+
+  // Eventos
+  select.addEventListener('change', () => {
+    updateStatus(task.id, select.value);
+  });
+
+  article.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === 'delete') {
+      tasks = tasks.filter(t => t.id !== task.id);
+      save();
+    } else if (action === 'edit') {
+      startInlineEdit(task.id, article);
+    }
+  });
+
+  return article;
+}
+
+// ... DOM
+function startInlineEdit(id, card) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+
+  const titleEl = $('.task-title', card);
+  const notesEl = $('.task-notes', card);
+
+  const titleInput = document.createElement('input');
+  titleInput.type = 'text';
+  titleInput.value = t.title;
+  titleInput.className = 'inline-input';
+  titleInput.style.width = '100%';
+
+  const notesInput = document.createElement('textarea');
+  notesInput.value = t.notes || '';
+  notesInput.rows = 3;
+  notesInput.className = 'inline-input';
+  notesInput.style.width = '100%';
+
+  titleEl.replaceWith(titleInput);
+  notesEl.replaceWith(notesInput);
+
+  // Reemplazar acciones por Guardar / Cancelar
+  const actions = $('.task-actions', card);
+  const prev = actions.innerHTML;
+  actions.innerHTML = '';
+
+  const btnSave = document.createElement('button');
+  btnSave.className = 'btn primary';
+  btnSave.textContent = 'Guardar';
+
+  const btnCancel = document.createElement('button');
+  btnCancel.className = 'btn';
+  btnCancel.textContent = 'Cancelar';
+
+  actions.append(btnSave, btnCancel);
+
+  btnSave.addEventListener('click', () => {
+    const newTitle = titleInput.value.trim();
+    if (!newTitle) {
+      titleInput.focus();
+      return;
+    }
+    t.title = newTitle;
+    t.notes = (notesInput.value || '').trim();
+    save();
+  });
+
+  btnCancel.addEventListener('click', () => {
+    // restaurar la UI a partir del estado actual
+    render();
+  });
+}
+
+//... Estado 
+function updateStatus(id, status) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  t.status = status;
+  save();
+}
+
+// ... Formulario
+function setupForm() {
+  const form = $('#taskForm');
+  const inputTitle = $('#title');
+  const inputNotes = $('#notes');
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    // Limpia errores y feedback
+    $$('small.error').forEach(s => s.textContent = '');
+    $('#formFeedback').textContent = '';
+
+    const title = (inputTitle.value || '').trim();
+    const notes = (inputNotes.value || '').trim();
+
+    let valid = true;
+    if (!title) {
+      $('[data-error-for="title"]').textContent = 'El título es obligatorio.';
+      valid = false;
+    }
+    if (!valid) return;
+
+    const task = {
+      id: uid(),
+      title,
+      notes,
+      status: 'todo'
+    };
+
+    tasks.push(task);
+    save();
+    form.reset();
+    $('#formFeedback').textContent = '✅ Tarea añadida.';
+  });
+
+  form.addEventListener('reset', () => {
+    $$('small.error').forEach(s => s.textContent = '');
+    $('#formFeedback').textContent = '';
+  });
+}
+
+// ... (borrar las tareas con estado "terminado" )
+function setupControls() {
+  $('#clearDone').addEventListener('click', () => {
+    const before = tasks.length;
+    tasks = tasks.filter(t => t.status !== 'done');
+    save();
+    $('#formFeedback').textContent =
+      `Eliminadas ${before - tasks.length} tarea(s) terminadas.`;
+  });
+
+  $('#search').addEventListener('input', render);
+}
+
+// ... Inicio 
+document.addEventListener('DOMContentLoaded', () => {
+  load();
+  setupForm();
+  setupControls();
+  render();
+});

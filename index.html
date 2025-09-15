@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Simulador: Gestor de Tareas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="./css/style.css">
+  <script src="./js/app.js" defer></script>
+</head>
+
+<body>
+  <header class="app-header">
+    <h1>Gestor de Tareas</h1>
+    <p class="subtitle">Añade tareas con notas.</p>
+  </header>
+
+  <main class="container">
+    <section class="panel new-task">
+      <h2>Nueva tarea</h2>
+      <form id="taskForm" novalidate>
+        
+        <div class="field-group">
+          <label for="title">Título <span class="req">*</span></label>
+          <input id="title" name="title" type="text" placeholder="Ej: Preparar informe" required>
+          <small class="error" data-error-for="title"></small>
+        </div>
+
+        <div class="field-group">
+          <label for="notes">Notas</label>
+          <textarea id="notes" name="notes" rows="3" placeholder="Detalles de la tarea..."></textarea>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn primary">Añadir tarea</button>
+          <button type="reset" class="btn">Limpiar</button>
+        </div>
+      </form>
+      <div class="feedback" id="formFeedback" aria-live="polite"></div>
+    </section>
+
+    <section class="panel board">
+      <div class="board-controls">
+        <div class="stats" id="stats"></div>
+        <div class="filters">
+          <button id="clearDone" class="btn danger">Eliminar terminadas</button>
+          <input id="search" type="search" placeholder="Buscar por título o nota…">
+        </div>
+      </div>
+
+      <div class="columns" id="columns" aria-label="Tablero Kanban">
+        <section class="column" data-status="todo">
+          <header>
+            <h3>Por hacer <span class="count" data-count="todo">0</span></h3>
+          </header>
+          <div class="dropzone" data-status="todo" aria-label="Por hacer"></div>
+        </section>
+
+        <section class="column" data-status="inprogress">
+          <header>
+            <h3>En curso <span class="count" data-count="inprogress">0</span></h3>
+          </header>
+          <div class="dropzone" data-status="inprogress" aria-label="En curso"></div>
+        </section>
+
+        <section class="column" data-status="done">
+          <header>
+            <h3>Terminada <span class="count" data-count="done">0</span></h3>
+          </header>
+          <div class="dropzone" data-status="done" aria-label="Terminada"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
