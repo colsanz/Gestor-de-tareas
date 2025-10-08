@@ -2,9 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Simulador: Gestor de Tareas</title>
+  <title>Gestor de Tareas</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="./css/style.css">
+  <!-- Toastify (para notificaciones) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/toastify-js" defer></script>
   <script src="./js/app.js" defer></script>
 </head>
 
@@ -12,17 +15,27 @@
   <header class="app-header">
     <h1>Gestor de Tareas</h1>
     <p class="subtitle">Añade tareas con notas.</p>
+    <div class="quote-bar">
+      <span id="dailyQuote">💡 Cargando inspiración...</span>
+      <button id="refreshQuote" class="btn">Actualizar</button>
+    </div>
   </header>
 
   <main class="container">
     <section class="panel new-task">
       <h2>Nueva tarea</h2>
       <form id="taskForm" novalidate>
-        
+
         <div class="field-group">
           <label for="title">Título <span class="req">*</span></label>
           <input id="title" name="title" type="text" placeholder="Ej: Preparar informe" required>
           <small class="error" data-error-for="title"></small>
+        </div>
+        
+ <div class="field-group">
+          <label for="deadline">Fecha límite</label>
+          <input id="deadline" name="deadline" type="date">
+          <small class="error" data-error-for="deadline"></small>
         </div>
 
         <div class="field-group">

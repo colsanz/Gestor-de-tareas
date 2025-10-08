@@ -7,7 +7,9 @@
  * @property {string} title
  * @property {string} notes
  * @property {TaskStatus} status
- */
+ * @property {string=} createdAt   
+ * @property {string=} dueDate // (fecha límite) YYYY-MM-DD
+  */
 
 const STORAGE_KEY = 'entregable2_coder';
 
@@ -16,9 +18,29 @@ let tasks = [];
 
 
 // ... Utilidades
-const $  = (sel, ctx = document) => ctx.querySelector(sel);
+const $ = (sel, ctx = document) => ctx.querySelector(sel);
 const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
-const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+//API Quote (citas motivacionales)
+async function fetchQuote() {
+  const url = 'https://api.quotable.io/random?tags=inspirational|success|wisdom&maxLength=140&_=' + Date.now();
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const d = await res.json(); // { content, author }
+  return `“${d.content}” — ${d.author}`;
+}
+
+async function setDailyQuote() {
+  const el = $('#dailyQuote');
+  if (!el) return;
+  el.textContent = '💡 Cargando inspiración...';
+  try {
+    el.textContent = await fetchQuote();
+  } catch {
+    el.textContent = 'Pequeños pasos cada día.';
+  }
+}
 
 //
 function save() {
@@ -29,6 +51,11 @@ function save() {
 function load() {
   const raw = localStorage.getItem(STORAGE_KEY);
   tasks = raw ? JSON.parse(raw) : [];
+  let changed = false;
+  for (const t of tasks) {
+    if (!t.createdAt) { t.createdAt = new Date().toISOString(); changed = true; }
+  }
+  if (changed) localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
 }
 
 // ...Render
@@ -55,7 +82,7 @@ function render() {
 
   // Render de tarjetas
   filtered.forEach(task => {
-    const card = createTaskCard(task); 
+    const card = createTaskCard(task);
     const zone = $(`.dropzone[data-status="${task.status}"]`);
     zone.appendChild(card);
   });
@@ -63,10 +90,10 @@ function render() {
 
 // ... Tarjeta con createElement 
 function createTaskCard(task) {
-  // <article class="task">
   const article = document.createElement('article');
   article.className = 'task';
   article.dataset.id = task.id;
+
 
   // <header class="task-header">
   const header = document.createElement('header');
@@ -96,53 +123,76 @@ function createTaskCard(task) {
   actions.append(btnEdit, btnDelete);
   header.append(h4, actions);
 
-  // <div class="task-body"><p class="task-notes"></p></div>
+  // Body <div class="task-body"><p class="task-notes"></p></div>
   const body = document.createElement('div');
   body.className = 'task-body';
+
   const p = document.createElement('p');
   p.className = 'task-notes';
   p.textContent = task.notes || '—';
   body.appendChild(p);
 
-  // <div class="task-status-inline"><select class="status-select">...</select></div>
+  // Creación
+  if (task.createdAt) {
+    const small = document.createElement('small');
+    const d = new Date(task.createdAt);
+    small.textContent = `Creada: ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    small.style.display = 'block';
+    small.style.color = '#94a3b8';
+    body.appendChild(small);
+  }
+
+  // Fecha límite (vencida si es < hoy y la tarea no está hecha)
+  if (task.dueDate) {
+    const smallDue = document.createElement('small');
+    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const overdue = task.status !== 'done' && task.dueDate < today;
+
+    smallDue.textContent = `Fecha límite: ${task.dueDate}${overdue ? ' (vencida)' : ''}`;
+    smallDue.style.display = 'block';
+    smallDue.style.color = overdue ? 'var(--warning)' : '#94a3b8';
+    body.appendChild(smallDue);
+  }
+
+  // (Selector de estado) <div class="task-status-inline"><select class="status-select">...</select></div>
   const statusInline = document.createElement('div');
   statusInline.className = 'task-status-inline';
   const select = document.createElement('select');
   select.className = 'status-select';
   select.setAttribute('aria-label', 'Cambiar estado');
-
-  const optTodo = document.createElement('option');
-  optTodo.value = 'todo';
-  optTodo.textContent = 'Por hacer';
-  const optInProg = document.createElement('option');
-  optInProg.value = 'inprogress';
-  optInProg.textContent = 'En curso';
-  const optDone = document.createElement('option');
-  optDone.value = 'done';
-  optDone.textContent = 'Terminada';
-
-  select.append(optTodo, optInProg, optDone);
+  [['todo', 'Por hacer'], ['inprogress', 'En curso'], ['done', 'Terminada']].forEach(([v, l]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = l; select.appendChild(o);
+  });
   select.value = task.status;
   statusInline.appendChild(select);
 
-  // Footer (de momento vacío) 
-  const footer = document.createElement('footer');
-
-  // Ensamblar
-  article.append(header, body, statusInline, footer);
-
-  // Eventos
-  select.addEventListener('change', () => {
+  // cambios de estado: SOLO cita al marcar done
+  select.addEventListener('change', async () => {
+    const old = task.status;
     updateStatus(task.id, select.value);
+    if (old !== 'done' && select.value === 'done') {
+      const q = await fetchQuote();
+      if (window.Toastify) {
+        Toastify({ text: `🎉 ${q}`, gravity: 'top', position: 'right', duration: 5000 }).showToast();
+      }
+    }
   });
 
+
+  // Ensamblar
+  article.append(header, body, statusInline);
+
+  // Acciones editar/elimiar
   article.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
-    if (!btn) return;
+    if (!btn) return;S
     const action = btn.dataset.action;
     if (action === 'delete') {
       tasks = tasks.filter(t => t.id !== task.id);
       save();
+      if (window.Toastify) {
+        Toastify({ text: '🗑️ Tarea eliminada', gravity: 'top', position: 'right' }).showToast();
+      }
     } else if (action === 'edit') {
       startInlineEdit(task.id, article);
     }
@@ -176,7 +226,6 @@ function startInlineEdit(id, card) {
 
   // Reemplazar acciones por Guardar / Cancelar
   const actions = $('.task-actions', card);
-  const prev = actions.innerHTML;
   actions.innerHTML = '';
 
   const btnSave = document.createElement('button');
@@ -191,19 +240,14 @@ function startInlineEdit(id, card) {
 
   btnSave.addEventListener('click', () => {
     const newTitle = titleInput.value.trim();
-    if (!newTitle) {
-      titleInput.focus();
-      return;
-    }
+    if (!newTitle) { titleInput.focus(); return; }
     t.title = newTitle;
     t.notes = (notesInput.value || '').trim();
     save();
+    if (window.Toastify) Toastify({ text: '💾 Cambios guardados', gravity: 'top', position: 'right' }).showToast();
   });
 
-  btnCancel.addEventListener('click', () => {
-    // restaurar la UI a partir del estado actual
-    render();
-  });
+  btnCancel.addEventListener('click', () => render());
 }
 
 //... Estado 
@@ -212,13 +256,16 @@ function updateStatus(id, status) {
   if (!t) return;
   t.status = status;
   save();
+  if (window.Toastify) Toastify({ text: '🔄 Estado actualizado', gravity: 'top', position: 'right' }).showToast();
 }
 
 // ... Formulario
 function setupForm() {
   const form = $('#taskForm');
+  if (!form) return;
   const inputTitle = $('#title');
   const inputNotes = $('#notes');
+  const inputDeadline = $('#deadline');
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -229,6 +276,7 @@ function setupForm() {
 
     const title = (inputTitle.value || '').trim();
     const notes = (inputNotes.value || '').trim();
+    const due = (inputDeadline?.value || '').trim();
 
     let valid = true;
     if (!title) {
@@ -237,17 +285,19 @@ function setupForm() {
     }
     if (!valid) return;
 
-    const task = {
+    tasks.push({
       id: uid(),
       title,
       notes,
-      status: 'todo'
-    };
+      status: 'todo',
+      createdAt: new Date().toISOString(),
+      dueDate: due || undefined
+    });
 
-    tasks.push(task);
     save();
     form.reset();
-    $('#formFeedback').textContent = '✅ Tarea añadida.';
+    const fb = $('#formFeedback'); if (fb) fb.textContent = '✅ Tarea añadida.';
+    if (window.Toastify) Toastify({ text: '✅ Tarea añadida', gravity: 'top', position: 'right' }).showToast();
   });
 
   form.addEventListener('reset', () => {
@@ -256,7 +306,7 @@ function setupForm() {
   });
 }
 
-// ... (borrar las tareas con estado "terminado" )
+// ... (borrar las tareas con estado "terminado"+ toast + qoute )
 function setupControls() {
   $('#clearDone').addEventListener('click', () => {
     const before = tasks.length;
@@ -264,15 +314,18 @@ function setupControls() {
     save();
     $('#formFeedback').textContent =
       `Eliminadas ${before - tasks.length} tarea(s) terminadas.`;
+    if (window.Toastify) Toastify({ text: '🧹 Terminadas eliminadas', gravity: 'top', position: 'right' }).showToast();
   });
 
-  $('#search').addEventListener('input', render);
+  $('#search')?.addEventListener('input', render);
+  $('#refreshQuote')?.addEventListener('click', setDailyQuote);
+
 }
 
 // ... Inicio 
-document.addEventListener('DOMContentLoaded', () => {
+
   load();
   setupForm();
   setupControls();
   render();
-});
+  setDailyQuote();
