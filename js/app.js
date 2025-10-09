@@ -107,6 +107,7 @@ function createTaskCard(task) {
   actions.className = 'task-actions';
 
   const btnEdit = document.createElement('button');
+  btnEdit.type = 'button';
   btnEdit.className = 'icon-btn';
   btnEdit.dataset.action = 'edit';
   btnEdit.title = 'Editar';
@@ -114,6 +115,7 @@ function createTaskCard(task) {
   btnEdit.textContent = '✎';
 
   const btnDelete = document.createElement('button');
+  btnDelete.type = 'button';
   btnDelete.className = 'icon-btn';
   btnDelete.dataset.action = 'delete';
   btnDelete.title = 'Eliminar';
@@ -166,38 +168,37 @@ function createTaskCard(task) {
   select.value = task.status;
   statusInline.appendChild(select);
 
+ // Ensamblar
+  article.append(header, body, statusInline);
+
+ // eventos directos
+  btnEdit.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startInlineEdit(task.id, article);
+  });
+
+  btnDelete.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tasks = tasks.filter(t => t.id !== task.id);
+    save();
+    if (window.Toastify) {
+      Toastify({ text: '🗑️ Tarea eliminada', gravity: 'top', position: 'right' }).showToast();
+    }
+  });
+
   // cambios de estado: SOLO cita al marcar done
-  select.addEventListener('change', async () => {
+select.addEventListener('change', async () => {
     const old = task.status;
     updateStatus(task.id, select.value);
     if (old !== 'done' && select.value === 'done') {
-      const q = await fetchQuote();
-      if (window.Toastify) {
-        Toastify({ text: `🎉 ${q}`, gravity: 'top', position: 'right', duration: 5000 }).showToast();
-      }
+      try {
+        const q = await fetchQuote();
+        if (window.Toastify) {
+          Toastify({ text: `🎉 ${q}`, gravity: 'top', position: 'right', duration: 5000 }).showToast();
+        }
+      } catch {}
     }
   });
-
-
-  // Ensamblar
-  article.append(header, body, statusInline);
-
-  // Acciones editar/elimiar
-  article.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;S
-    const action = btn.dataset.action;
-    if (action === 'delete') {
-      tasks = tasks.filter(t => t.id !== task.id);
-      save();
-      if (window.Toastify) {
-        Toastify({ text: '🗑️ Tarea eliminada', gravity: 'top', position: 'right' }).showToast();
-      }
-    } else if (action === 'edit') {
-      startInlineEdit(task.id, article);
-    }
-  });
-
   return article;
 }
 
@@ -230,10 +231,12 @@ function startInlineEdit(id, card) {
 
   const btnSave = document.createElement('button');
   btnSave.className = 'btn primary';
+   btnSave.type = 'button';
   btnSave.textContent = 'Guardar';
 
   const btnCancel = document.createElement('button');
   btnCancel.className = 'btn';
+  btnCancel.type = 'button';
   btnCancel.textContent = 'Cancelar';
 
   actions.append(btnSave, btnCancel);
@@ -263,6 +266,7 @@ function updateStatus(id, status) {
 function setupForm() {
   const form = $('#taskForm');
   if (!form) return;
+
   const inputTitle = $('#title');
   const inputNotes = $('#notes');
   const inputDeadline = $('#deadline');
@@ -324,8 +328,8 @@ function setupControls() {
 
 // ... Inicio 
 
-  load();
-  setupForm();
-  setupControls();
-  render();
-  setDailyQuote();
+load();
+setupForm();
+setupControls();
+render();
+setDailyQuote();
